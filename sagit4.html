@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aplikasi Konsultasi Online</title>
+  <style>
+    :root {
+      --primary: #007bff;
+      --primary-dark: #0056b3;
+      --danger: #dc3545;
+      --danger-dark: #b02a37;
+      --bg: #f7f7f7;
+      --bubble-user: #e8f3ff;
+      --bubble-admin: #eeeeee;
+      --star: #f5c518;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; background: var(--bg); margin: 0; }
+    header { background: var(--primary); color: #fff; text-align: center; padding: 1rem; }
+    nav { background: var(--primary-dark); display: flex; justify-content: center; flex-wrap: wrap; gap: .25rem; }
+    nav button { background: transparent; border: none; color: #fff; padding: 1rem; cursor: pointer; border-radius: .5rem; font-size: 1rem; }
+    nav button:hover { background: rgba(255,255,255,.1); }
+
+    section { display: none; padding: 1.5rem; background: #fff; margin: 1.25rem auto; border-radius: 12px; max-width: 900px; box-shadow: 0 8px 24px rgba(0,0,0,.06); }
+    section.active { display: block; }
+
+    h2 { margin-top: .25rem; }
+
+    label { display: block; margin-top: 1rem; font-weight: 700; }
+    input, select, textarea { width: 100%; padding: .6rem .75rem; margin-top: .5rem; border: 1px solid #ccc; border-radius: 8px; }
+
+    .submit { margin-top: 1rem; background: var(--primary); color: #fff; border: none; padding: .75rem 1rem; border-radius: 8px; cursor: pointer; }
+    .submit:hover { background: var(--primary-dark); }
+
+    .btn-danger { background: var(--danger); }
+    .btn-danger:hover { background: var(--danger-dark); }
+
+    .btn-secondary { background: #6c757d; color: #fff; }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+    th, td { border: 1px solid #e5e5e5; padding: 8px; text-align: left; }
+    th { background: var(--primary); color: #fff; }
+
+    .chat-wrap { background: #f4fdfd; border: 1px solid #e8f1f1; border-radius: 12px; padding: 12px; max-height: 420px; overflow-y: auto; }
+    .msg { display: flex; margin: 8px 0; gap: 8px; }
+    .msg.user { justify-content: flex-start; }
+    .msg.admin { justify-content: flex-end; }
+    .bubble { max-width: 75%; padding: 10px 12px; border-radius: 14px; line-height: 1.35; background: #e8f3ff; font-size: .95rem; white-space: pre-wrap; }
+    .msg.admin .bubble { background: #eeeeee; }
+    .meta { font-size: .75rem; opacity: .7; margin-top: 4px; text-align: right; }
+
+    .stars { display: flex; gap: 6px; margin: 10px 0; user-select: none; }
+    .star { font-size: 2rem; color: #ccc; cursor: pointer; transition: transform .15s ease; }
+    .star.active { color: var(--star); }
+
+    .hidden { display: none; }
+    #logoutBtn { float: right; }
+  </style>
+</head>
+
+<body>
+  <header><h1>Aplikasi Konsultasi Online</h1></header>
+
+  <nav>
+    <button onclick="showSection('formulir')">Formulir Konsultasi</button>
+    <button onclick="showSection('progres')">Progres Konsultasi</button>
+    <button onclick="showLogin()">Admin Jawaban</button>
+    <button onclick="showDaftar()">Daftar Konsultasi</button>
+  </nav>
+
+  <!-- FORMULIR -->
+  <section id="formulir" class="active">
+    <h2>Formulir Konsultasi</h2>
+    <form id="consultationForm">
+      <div class="row">
+        <div><label>Nama Penanya</label><input id="nama" required /></div>
+        <div><label>Jabatan</label><input id="jabatan" required /></div>
+      </div>
+      <div class="row">
+        <div><label>Unit Kerja</label><input id="unitKerja" required /></div>
+        <div><label>Nomor HP</label><input id="nomorHP" required /></div>
+      </div>
+      <label>Jenis Layanan</label>
+      <select id="jenisLayanan" required>
+        <option value="">--Pilih Jenis Layanan--</option>
+        <option>Pengembangan Kompetensi</option>
+        <option>Uji Kompetensi</option>
+        <option>Formasi Kebutuhan</option>
+        <option>Pengangkatan</option>
+        <option>Karir</option>
+        <option>Permasalahan Aplikasi</option>
+      </select>
+      <label>Judul Permasalahan</label>
+      <input id="judulPermasalahan" required />
+      <label>Detail Permasalahan</label>
+      <textarea id="detailPermasalahan" rows="4" required></textarea>
+      <button class="submit">Kirim Konsultasi</button>
+    </form>
+    <div id="kodeResult" class="result hidden"></div>
+  </section>
+
+  <!-- PROGRES -->
+  <section id="progres">
+    <h2>Progres Konsultasi</h2>
+    <div class="row">
+      <div><label>Kode Konsultasi</label><input id="kodeKonsultasi" placeholder="Masukkan kode" /></div>
+      <div style="align-self:end"><button class="submit" onclick="cekProgres()">Cek</button></div>
+    </div>
+
+    <div id="progresArea" class="hidden">
+      <div class="result"><b>Judul:</b> <span id="progresJudul"></span> • <b>Status:</b> <span id="progresStatus"></span></div>
+      <div id="chatUser" class="chat-wrap"></div>
+      <div class="actions">
+        <button id="btnTanyaKembali" class="submit" onclick="toggleTanyaKembali(true)">Tanya Kembali</button>
+        <button id="btnSelesai" class="submit btn-secondary" onclick="tandaiSelesai()">Selesai Konsultasi</button>
+      </div>
+      <div id="tanyaKembaliBox" class="hidden" style="margin-top:.75rem;">
+        <label>Detail Permasalahan Lanjutan</label>
+        <textarea id="lanjutanUser" rows="3"></textarea>
+        <div class="actions">
+          <button class="submit" onclick="kirimTanyaKembali()">Kirim</button>
+          <button class="submit btn-secondary" onclick="toggleTanyaKembali(false)">Batal</button>
+        </div>
+      </div>
+
+      <div id="penilaianBox" class="hidden" style="margin-top:1rem;">
+        <h3>Penilaian Konsultasi</h3>
+        <div id="stars" class="stars">
+          <span class="star" data-val="1">★</span>
+          <span class="star" data-val="2">★</span>
+          <span class="star" data-val="3">★</span>
+          <span class="star" data-val="4">★</span>
+          <span class="star" data-val="5">★</span>
+        </div>
+        <label>Masukan Anda</label>
+        <textarea id="feedbackText" rows="3"></textarea>
+        <button class="submit" onclick="selesaiPenilaian()">Selesai</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOGIN ADMIN -->
+  <section id="loginAdmin">
+    <h2>Login Admin</h2>
+    <input type="password" id="adminPassword" placeholder="Masukkan password admin" />
+    <button class="submit" onclick="loginAdmin()">Login</button>
+    <div id="loginResult" class="result hidden"></div>
+  </section>
+
+  <!-- ADMIN -->
+  <section id="admin">
+    <h2>Halaman Admin - Jawaban Konsultasi</h2>
+    <button id="logoutBtn" class="submit btn-danger" onclick="logoutAdmin()">Logout</button>
+    <div class="row">
+      <div><label>Kode Konsultasi</label><input id="kodeAdmin" /></div>
+      <div style="align-self:end"><button class="submit" onclick="muatChatAdmin()">Muat</button></div>
+    </div>
+    <div id="adminArea" class="hidden">
+      <div class="result"><b>Judul:</b> <span id="adminJudul"></span> • <b>Status:</b> <span id="adminStatus"></span></div>
+      <div id="chatAdmin" class="chat-wrap"></div>
+      <label>Jawaban Admin</label>
+      <textarea id="jawabanAdmin" rows="3"></textarea>
+      <button class="submit" onclick="kirimJawabanAdmin()">Kirim Jawaban</button>
+      <div id="penilaianAdmin" class="result"></div>
+    </div>
+  </section>
+
+  <!-- DAFTAR -->
+  <section id="daftar">
+    <h2>Daftar Semua Konsultasi</h2>
+    <button class="submit btn-danger" onclick="logoutAdmin()">Logout</button>
+    <div id="daftarContainer"></div>
+  </section>
+
+  <!-- SCRIPT -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    /************** KONFIGURASI SUPABASE **************/
+    const SUPABASE_URL = "https://rakutkikfmcskciouxvi.supabase.co";   // 🔻 GANTI DENGAN URL PROJECT KAMU
+    const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJha3V0a2lrZm1jc2tjaW91eHZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI5NTYzNzAsImV4cCI6MjA3ODUzMjM3MH0.798t_dyptJ4JOfPKDLcaSqK-9gdiVufTIU0DEtyOasE";   // 🔻 GANTI DENGAN ANON PUBLIC KEY
+    const supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    /************** KONSTANTA & UTILITAS **************/
+    const ADMIN_PASSWORD = "admin123";
+    const STATUS = { MENUNGGU: "Menunggu Jawaban", BERJALAN: "Berjalan", SELESAI: "Selesai" };
+    let kodeAktifUser = null, kodeAktifAdmin = null, ratingValue = 0;
+
+    function nowISO() { return new Date().toISOString(); }
+    function fmtTime(t) { return new Date(t).toLocaleString(); }
+    function escapeHtml(t) { return (t||"").replace(/[&<>]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[m])); }
+
+    async function setK(kode, obj) {
+      const { error } = await supabase.from('konsultasi').upsert({ kode, data: obj });
+      if (error) console.error("Gagal simpan:", error.message);
+    }
+
+    async function getK(kode) {
+      const { data, error } = await supabase.from('konsultasi').select('data').eq('kode', kode).single();
+      return error ? null : data.data;
+    }
+
+    /************** FORMULIR **************/
+    document.getElementById("consultationForm").addEventListener("submit", async (e)=>{
+      e.preventDefault();
+      const kode = "KONS-" + Math.floor(Math.random()*1000000);
+      const data = {
+        nama:nama.value,jabatan:jabatan.value,unit:unitKerja.value,hp:nomorHP.value,
+        layanan:jenisLayanan.value,judul:judulPermasalahan.value,detail:detailPermasalahan.value,
+        status:STATUS.MENUNGGU,riwayat:[{role:'user',text:detailPermasalahan.value,at:nowISO()}]
+      };
+      await setK(kode,data);
+      kodeResult.classList.remove("hidden");
+      kodeResult.innerHTML=`<strong>Konsultasi berhasil dikirim!</strong><br>Kode Konsultasi: <b>${kode}</b>`;
+      e.target.reset();
+    });
+
+    /************** CEK PROGRES **************/
+    async function cekProgres(){
+      const kode = kodeKonsultasi.value.trim();
+      const k = await getK(kode);
+      if(!k){ alert("Kode tidak ditemukan."); return; }
+      kodeAktifUser=kode;
+      progresArea.classList.remove("hidden");
+      progresJudul.textContent=k.judul; progresStatus.textContent=k.status;
+      renderChat(chatUser,k.riwayat);
+      btnTanyaKembali.disabled=(k.status===STATUS.SELESAI);
+      btnSelesai.disabled=(k.status===STATUS.SELESAI);
+      penilaianBox.classList.toggle("hidden",!(k.status===STATUS.SELESAI && !k.rating));
+    }
+
+    function renderChat(c, list){
+      c.innerHTML=""; (list||[]).forEach(m=>{
+        const div=document.createElement("div");
+        div.className="msg "+(m.role==="admin"?"admin":"user");
+        div.innerHTML=`<div class="bubble">${escapeHtml(m.text)}<div class="meta">${fmtTime(m.at)}</div></div>`;
+        c.appendChild(div);
+      });
+      c.scrollTop=c.scrollHeight;
+    }
+
+    function toggleTanyaKembali(b){ tanyaKembaliBox.classList.toggle("hidden",!b); }
+    async function kirimTanyaKembali(){
+      const teks=lanjutanUser.value.trim(); if(!teks)return alert("Isi pertanyaan.");
+      const k=await getK(kodeAktifUser); if(!k)return;
+      k.riwayat.push({role:"user",text:teks,at:nowISO()});
+      await setK(kodeAktifUser,k);
+      lanjutanUser.value=""; toggleTanyaKembali(false); renderChat(chatUser,k.riwayat);
+    }
+
+    async function tandaiSelesai(){
+      const k=await getK(kodeAktifUser); if(!k)return;
+      k.status=STATUS.SELESAI; await setK(kodeAktifUser,k);
+      btnTanyaKembali.disabled=true; btnSelesai.disabled=true; penilaianBox.classList.remove("hidden");
+    }
+
+    document.querySelectorAll('#stars .star').forEach(s=>s.onclick=()=>setRating(+s.dataset.val));
+    function setRating(n){ratingValue=n;document.querySelectorAll('#stars .star').forEach((s,i)=>s.classList.toggle('active',i<n));}
+    async function selesaiPenilaian(){
+      const k=await getK(kodeAktifUser); if(!k)return;
+      k.rating=ratingValue;k.feedback=feedbackText.value;await setK(kodeAktifUser,k);
+      alert("Terima kasih atas penilaian Anda!"); penilaianBox.classList.add("hidden");
+    }
+
+    /************** ADMIN LOGIN **************/
+    function showSection(id){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+    function showLogin(){showSection(sessionStorage.getItem('adminLoggedIn')==='true'?'admin':'loginAdmin');}
+    function loginAdmin(){if(adminPassword.value==='admin123'){sessionStorage.setItem('adminLoggedIn','true');showSection('admin');}else alert('Password salah!');}
+    function logoutAdmin(){sessionStorage.removeItem('adminLoggedIn');alert('Logout berhasil');showSection('loginAdmin');}
+
+    /************** ADMIN CHAT **************/
+    async function muatChatAdmin(){
+      if(sessionStorage.getItem('adminLoggedIn')!=='true')return alert('Login dulu.');
+      const kode=kodeAdmin.value.trim(),k=await getK(kode);if(!k)return alert('Kode tidak ditemukan.');
+      kodeAktifAdmin=kode; adminJudul.textContent=k.judul; adminStatus.textContent=k.status; renderChat(chatAdmin,k.riwayat);
+      adminArea.classList.remove('hidden');
+      penilaianAdmin.innerHTML=k.rating?`<h3>Penilaian</h3>${'★'.repeat(k.rating)}${'☆'.repeat(5-k.rating)}<p>${escapeHtml(k.feedback||'')}</p>`:`<i>Belum ada penilaian.</i>`;
+    }
+
+    async function kirimJawabanAdmin(){
+      if(!kodeAktifAdmin)return alert('Muat percakapan dulu.');
+      const teks=jawabanAdmin.value.trim();if(!teks)return alert('Isi jawaban.');
+      const k=await getK(kodeAktifAdmin);if(!k)return;
+      k.riwayat.push({role:'admin',text:teks,at:nowISO()});await setK(kodeAktifAdmin,k);
+      jawabanAdmin.value='';renderChat(chatAdmin,k.riwayat);
+    }
+
+    /************** DAFTAR ADMIN **************/
+    async function showDaftar(){if(sessionStorage.getItem('adminLoggedIn')==='true'){await tampilkanDaftar();showSection('daftar');}else{alert('Login dulu.');showSection('loginAdmin');}}
+    async function tampilkanDaftar(){
+      const {data,error}=await supabase.from('konsultasi').select('*');if(error)return alert('Gagal memuat');
+      let html='<table><tr><th>Kode</th><th>Nama</th><th>Judul</th><th>Layanan</th><th>Status</th><th>Aksi</th></tr>';
+      data.forEach(r=>{const it=r.data;html+=`<tr><td>${r.kode}</td><td>${escapeHtml(it.nama)}</td><td>${escapeHtml(it.judul)}</td><td>${escapeHtml(it.layanan)}</td><td>${it.status}</td><td><button class='submit btn-secondary' onclick="bukaDiAdmin('${r.kode}')">Buka</button><button class='submit btn-danger' onclick="hapusKonsultasi('${r.kode}')">Hapus</button></td></tr>`});
+      html+='</table>';daftarContainer.innerHTML=html;
+    }
+    function bukaDiAdmin(k){showSection('admin');kodeAdmin.value=k;muatChatAdmin();}
+    async function hapusKonsultasi(kode){if(confirm(`Hapus ${kode}?`)){await supabase.from('konsultasi').delete().eq('kode',kode);tampilkanDaftar();}}
+  </script>
+</body>
+</html>
